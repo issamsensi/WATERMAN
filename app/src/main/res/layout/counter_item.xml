@@ -1,0 +1,43 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/text_location"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="العنوان: شارع xxx"
+        android:textSize="14sp"
+        android:textColor="#000"
+        android:fontFamily="@font/janna" />
+
+    <TextView
+        android:id="@+id/text_owner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="المالك: محمد"
+        android:textSize="14sp"
+        android:textColor="#000"
+        android:fontFamily="@font/janna" />
+
+    <TextView
+        android:id="@+id/text_number"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="الرقم: 123456"
+        android:textSize="14sp"
+        android:textColor="#000"
+        android:fontFamily="@font/janna" />
+
+    <Button
+        android:id="@+id/btn_delete"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="حذف"
+        android:textColor="#FFFFFF"
+        android:background="#F44336"
+        android:fontFamily="@font/janna" />
+</LinearLayout>
