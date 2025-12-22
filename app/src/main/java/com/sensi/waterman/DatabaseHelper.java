@@ -5,6 +5,10 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.content.ContentValues;
 import android.database.Cursor;
+import android.util.Log;
+
+import com.sensi.waterman.utils.Constants;
+import com.sensi.waterman.utils.SecurityUtils;
 
 import java.sql.Date;
 import java.text.SimpleDateFormat;
@@ -14,12 +18,13 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
 
-    public static final String DATABASE_NAME = "water_meter.db";
-    public static final int DATABASE_VERSION = 6;
+    private static final String TAG = "DatabaseHelper";
+    public static final String DATABASE_NAME = Constants.DATABASE_NAME;
+    public static final int DATABASE_VERSION = Constants.DATABASE_VERSION;
 
-    public static final String TABLE_USERS = "users";
-    public static final String TABLE_COUNTERS = "counters";
-    public static final String TABLE_READINGS = "readings";
+    public static final String TABLE_USERS = Constants.TABLE_USERS;
+    public static final String TABLE_COUNTERS = Constants.TABLE_COUNTERS;
+    public static final String TABLE_READINGS = Constants.TABLE_READINGS;
 
     public DatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -49,10 +54,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "FOREIGN KEY(counter_id) REFERENCES counters(id), " +
                 "FOREIGN KEY(user_id) REFERENCES users(id))");
 
+        // Insert default users with hashed passwords
+        String adminHash = SecurityUtils.hashPassword("issam123");
+        String aliHash = SecurityUtils.hashPassword("ali123");
+        String hassanHash = SecurityUtils.hashPassword("hassan123");
+        
         db.execSQL("INSERT INTO " + TABLE_USERS + " (username, password, role) VALUES " +
-                "('issam', 'issam123', 'admin')," +
-                "('ali', 'ali123', 'user')," +
-                "('hassan', 'hassan123', 'user')");
+                "('issam', '" + adminHash + "', 'admin')," +
+                "('ali', '" + aliHash + "', 'user')," +
+                "('hassan', '" + hassanHash + "', 'user')");
 
         db.execSQL("INSERT INTO " + TABLE_COUNTERS + "(number, owner_name, location) VALUES " +
                 "('M251383','amghar hassan','sidi yahia oussaad')");
@@ -60,25 +70,55 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public boolean checkUser(String username, String password) {
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM users WHERE username=? AND password=?", new String[]{username, password});
-        boolean exists = cursor.moveToFirst();
-        cursor.close();
-        return exists;
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT password FROM users WHERE username=?", new String[]{username});
+            if (cursor.moveToFirst()) {
+                String storedHash = cursor.getString(0);
+                return SecurityUtils.verifyPassword(password, storedHash);
+            }
+            return false;
+        } catch (Exception e) {
+            Log.e(TAG, "Error checking user", e);
+            return false;
+        } finally {
+            if (cursor != null) cursor.close();
+        }
     }
     public boolean addUser(String username, String pw, String role){
-        if(checkUser(username,pw)){
+        // Check if user already exists
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT 1 FROM users WHERE username=?", new String[]{username});
+            if (cursor.moveToFirst()) {
+                return false; // User already exists
+            }
+            cursor.close();
+            
+            // Hash the password before storing
+            String hashedPassword = SecurityUtils.hashPassword(pw);
+            if (hashedPassword == null) {
+                return false;
+            }
+            
+            db = this.getWritableDatabase();
+            ContentValues values = new ContentValues();
+            values.put("username", username);
+            values.put("password", hashedPassword);
+            values.put("role", role);
+
+            long result = db.insert("users", null, values);
+            return result != -1;
+        } catch (Exception e) {
+            Log.e(TAG, "Error adding user", e);
             return false;
+        } finally {
+            if (cursor != null) cursor.close();
         }
-        SQLiteDatabase db = this.getWritableDatabase();
-        ContentValues values = new ContentValues();
-
-        values.put("username", username);
-        values.put("password", pw);
-        values.put("role", role);
-
-        long result = db.insert("users", null, values);
-        return result != -1;
     }
 
     public boolean addCounter(String num, String owner, String location){
@@ -118,28 +158,46 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
     public List<User> getAllUsers() {
         List<User> list = new ArrayList<>();
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM users", null);
-        if (cursor.moveToFirst()) {
-            do {
-                int id = cursor.getInt(0);
-                String username = cursor.getString(1);
-                String password = cursor.getString(2);
-                String role = cursor.getString(3);
-                list.add(new User(id, username, password, role));
-            } while (cursor.moveToNext());
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT * FROM users", null);
+            if (cursor.moveToFirst()) {
+                do {
+                    int id = cursor.getInt(0);
+                    String username = cursor.getString(1);
+                    String password = cursor.getString(2);
+                    String role = cursor.getString(3);
+                    list.add(new User(id, username, password, role));
+                } while (cursor.moveToNext());
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error getting all users", e);
+        } finally {
+            if (cursor != null) cursor.close();
         }
-        cursor.close();
         return list;
     }
 
     public boolean updateUser(int id, String username, String password) {
-        SQLiteDatabase db = this.getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put("username", username);
-        values.put("password", password);
-        int rows = db.update("users", values, "id=?", new String[]{String.valueOf(id)});
-        return rows > 0;
+        SQLiteDatabase db = null;
+        try {
+            String hashedPassword = SecurityUtils.hashPassword(password);
+            if (hashedPassword == null) {
+                return false;
+            }
+            
+            db = this.getWritableDatabase();
+            ContentValues values = new ContentValues();
+            values.put("username", username);
+            values.put("password", hashedPassword);
+            int rows = db.update("users", values, "id=?", new String[]{String.valueOf(id)});
+            return rows > 0;
+        } catch (Exception e) {
+            Log.e(TAG, "Error updating user", e);
+            return false;
+        }
     }
 
     public boolean deleteUser(int id) {
@@ -160,14 +218,21 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public String userRole(String username, String password){
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT role FROM users WHERE username=? AND password=?", new String[]{username, password});
-        String role = null;
-        if (cursor.moveToFirst()) {
-            role = cursor.getString(0);
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT role FROM users WHERE username=?", new String[]{username});
+            if (cursor.moveToFirst()) {
+                return cursor.getString(0);
+            }
+            return null;
+        } catch (Exception e) {
+            Log.e(TAG, "Error getting user role", e);
+            return null;
+        } finally {
+            if (cursor != null) cursor.close();
         }
-        cursor.close();
-        return role;
     }
 
     public String adresse(int id){
@@ -290,36 +355,47 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public int getUserId(String username, String password){
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT id FROM users WHERE username=? AND password=?", new String[]{username, password});
-        int user_id = -1;
-        if (cursor.moveToFirst()) {
-            user_id = cursor.getInt(0);
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT id FROM users WHERE username=?", new String[]{username});
+            if (cursor.moveToFirst()) {
+                return cursor.getInt(0);
+            }
+            return -1;
+        } catch (Exception e) {
+            Log.e(TAG, "Error getting user ID", e);
+            return -1;
+        } finally {
+            if (cursor != null) cursor.close();
         }
-        cursor.close();
-        return user_id;
     }
 
     public List<Counter> getAllCounters() {
         List<Counter> list = new ArrayList<>();
-        SQLiteDatabase db = this.getReadableDatabase();
+        SQLiteDatabase db = null;
+        Cursor cursor = null;
+        try {
+            db = this.getReadableDatabase();
+            cursor = db.rawQuery("SELECT counters.number, counters.owner_name, readings.consumation " +
+                    "FROM counters LEFT JOIN readings ON counters.id = readings.counter_id", null);
 
-        Cursor cursor = db.rawQuery("SELECT counters.number, counters.owner_name, readings.consumation " +
-                "FROM counters LEFT JOIN readings ON counters.id = readings.counter_id", null);
+            if (cursor.moveToFirst()) {
+                do {
+                    String number = cursor.getString(0);
+                    String owner = cursor.getString(1);
+                    String consumation = cursor.getString(2);
+                    if (consumation == null) consumation = "0";
 
-        if (cursor.moveToFirst()) {
-            do {
-                String number = cursor.getString(0);
-                String owner = cursor.getString(1);
-                String consumation = cursor.getString(2);
-                if (consumation == null) consumation = "0";
-
-                list.add(new Counter(number, owner, consumation));
-            } while (cursor.moveToNext());
+                    list.add(new Counter(number, owner, consumation));
+                } while (cursor.moveToNext());
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error getting all counters", e);
+        } finally {
+            if (cursor != null) cursor.close();
         }
-
-        cursor.close();
-        db.close();
         return list;
     }
 

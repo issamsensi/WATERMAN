@@ -5,12 +5,15 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+
+import com.sensi.waterman.utils.Constants;
 
 import org.w3c.dom.Document;
 
@@ -72,18 +75,17 @@ public class ConfirmActivity extends AppCompatActivity {
         });
 
         // les donnees
-        String imageUriString = getIntent().getStringExtra("image_uri");
-        String consStr = getIntent().getStringExtra("consumption");
-        //String userIdStr = getIntent().getStringExtra("user_id");
-        meterStr = getIntent().getStringExtra("meter_number");
-        String scanDateStr = getIntent().getStringExtra("scan_date");
+        String imageUriString = getIntent().getStringExtra(Constants.EXTRA_IMAGE_URI);
+        String consStr = getIntent().getStringExtra(Constants.EXTRA_CONSUMPTION);
+        meterStr = getIntent().getStringExtra(Constants.EXTRA_METER_NUMBER);
+        String scanDateStr = getIntent().getStringExtra(Constants.EXTRA_SCAN_DATE);
 
         // get user id
-        SharedPreferences sp = getSharedPreferences("my_prefs", MODE_PRIVATE);
-        user_id = sp.getInt("user_id",1);
+        SharedPreferences sp = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE);
+        user_id = sp.getInt(Constants.PREF_USER_ID, -1);
 
-        // check
-        if (consStr == null || meterStr == null || scanDateStr == null) {
+        // check for missing data
+        if (TextUtils.isEmpty(consStr) || TextUtils.isEmpty(meterStr) || TextUtils.isEmpty(scanDateStr)) {
             Toast.makeText(this, "بيانات مفقودة. المرجو إعادة المحاولة.", Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -103,7 +105,7 @@ public class ConfirmActivity extends AppCompatActivity {
             return;
         }
 
-        SimpleDateFormat dateFormat = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault());
+        SimpleDateFormat dateFormat = new SimpleDateFormat(Constants.DATE_FORMAT, Locale.getDefault());
 
         try {
             date = dateFormat.parse(scanDateStr);
@@ -141,9 +143,9 @@ public class ConfirmActivity extends AppCompatActivity {
         }
 
         if(cons == pastcons){
-            coin = cons * 3;
+            coin = cons * Constants.PRICE_PER_CUBIC_METER;
         }else {
-            coin = (cons - pastcons) * 3;
+            coin = (cons - pastcons) * Constants.PRICE_PER_CUBIC_METER;
         }
         // views
         counter.setText("رقم العداد: " + meterStr);

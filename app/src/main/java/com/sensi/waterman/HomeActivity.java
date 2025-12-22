@@ -30,6 +30,7 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.sensi.waterman.utils.Constants;
 
 import java.io.File;
 import java.io.IOException;
@@ -87,13 +88,15 @@ public class HomeActivity extends AppCompatActivity {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_CAMERA_PERMISSION);
         }
-        SharedPreferences sp = getSharedPreferences("my_prefs", MODE_PRIVATE);
-        role = sp.getString("role","user");
-        usernamed = sp.getString("username","issam");
-        if (role == "user"){
+        SharedPreferences sp = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE);
+        role = sp.getString(Constants.PREF_ROLE, Constants.ROLE_USER);
+        usernamed = sp.getString(Constants.PREF_USERNAME, "issam");
+        
+        // Fix: Use .equals() instead of == for string comparison
+        if (Constants.ROLE_USER.equals(role)) {
             admin.setVisibility(View.GONE);
             roole.setText("مستخدم");
-        }else {
+        } else {
             roole.setText("ادمن");
             admin.setVisibility(View.VISIBLE);
         }
@@ -192,12 +195,12 @@ public class HomeActivity extends AppCompatActivity {
                         String consumption = extractConsumption(fullText);
                         Log.d("EXTRACTED", "Meter: " + meterNumber + ", Consumption: " + consumption);
 
-                        String date = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(new Date());
+                        String date = new SimpleDateFormat(Constants.DATE_FORMAT, Locale.getDefault()).format(new Date());
                         Intent intent = new Intent(HomeActivity.this, ConfirmActivity.class);
-                        intent.putExtra("meter_number", meterNumber);
-                        intent.putExtra("consumption", consumption);
-                        intent.putExtra("scan_date", date);
-                        intent.putExtra("image_uri", imageUri.toString());
+                        intent.putExtra(Constants.EXTRA_METER_NUMBER, meterNumber);
+                        intent.putExtra(Constants.EXTRA_CONSUMPTION, consumption);
+                        intent.putExtra(Constants.EXTRA_SCAN_DATE, date);
+                        intent.putExtra(Constants.EXTRA_IMAGE_URI, imageUri.toString());
                         startActivity(intent);
                     })
                     .addOnFailureListener(e -> Toast.makeText(this, "فشل التحليل", Toast.LENGTH_SHORT).show());
